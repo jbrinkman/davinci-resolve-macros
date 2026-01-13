@@ -1,0 +1,157 @@
+
+{
+	Tools = {
+		HighlightOutline = MacroOperator {
+			CtrlWZoom = false,
+			Inputs = {
+				-- SOURCE
+				Input = InstanceInput {
+					SourceOp = "MediaIn1",
+					Source = "Output",
+					Name = "Video In"
+				},
+
+				-- OUTLINE CONTROLS
+				Shape = InstanceInput { Name = "Shape",  Default = 0,  -- 0=Rectangle, 1=Ellipse
+					InputControl = "ComboControl",  { "Rectangle", "Ellipse" } },
+				Center = InstanceInput { SourceOp = "Rect", Source = "Center", Name = "Center" },
+				SizeX = InstanceInput { SourceOp = "Rect", Source = "Width", Name = "Width" },
+				SizeY = InstanceInput { SourceOp = "Rect", Source = "Height", Name = "Height" },
+				Angle = InstanceInput { SourceOp = "Rect", Source = "Angle", Name = "Rotation" },
+
+				StrokeColor = InstanceInput { SourceOp = "OutlineBG", Source = "TopLeftColor", Name = "Stroke Color" },
+				StrokeOpacity = InstanceInput { SourceOp = "OutlineBG", Source = "Alpha", Name = "Stroke Opacity" },
+				StrokeWidth = InstanceInput { SourceOp = "Rect", Source = "BorderWidth", Name = "Stroke Width" },
+				Feather = InstanceInput { SourceOp = "Rect", Source = "SoftEdge", Name = "Feather" },
+
+				-- FILL
+				FillEnabled = InstanceInput { SourceOp = "FillSwitch", Source = "Switch", Name = "Enable Fill" },
+				FillColor   = InstanceInput { SourceOp = "FillBG", Source = "TopLeftColor", Name = "Fill Color" },
+				FillOpacity = InstanceInput { SourceOp = "FillBG", Source = "Alpha", Name = "Fill Opacity" },
+
+				-- SHADOW
+				ShadowEnabled = InstanceInput { SourceOp = "ShadowSwitch", Source = "Switch", Name = "Enable Shadow" },
+				ShadowSize    = InstanceInput { SourceOp = "ShadowBlur",  Source = "BlurSize", Name = "Shadow Size" },
+				ShadowGain    = InstanceInput { SourceOp = "ShadowBG",    Source = "Alpha",    Name = "Shadow Opacity" },
+
+				-- GENERAL
+				OCGizmos = InstanceInput { SourceOp = "Rect", Source = "ShowViewControls", Name = "Show On-Screen Controls" }
+			},
+
+			Outputs = {
+				Output = Output { SourceOp = "MergeAll", Source = "Output" }
+			},
+
+			ViewInfo = { Flags = { ShowViewControls = true } },
+
+			-- NODES
+			Children = {
+				MediaIn1 = MediaIn {},
+				-- Base rectangle mask (also used for ellipse via expression)
+				Rect = RectangleMask {
+					Inputs = {
+						Width = Input { Value = 0.25 },
+						Height = Input { Value = 0.15 },
+						Angle = Input { Value = 0.0 },
+						Center = Input { Value = {0.5, 0.5} },
+						Solid = Input { Value = 0 },  -- off = outline only
+						BorderWidth = Input { Value = 0.01 },
+						SoftEdge = Input { Value = 0.001 },
+						ShowViewControls = Input { Value = 1 }
+					}
+				},
+				-- Ellipse mask (driven by Shape switch)
+				Ell = EllipseMask {
+					Inputs = {
+						Width = Input { Value = 0.25 },
+						Height = Input { Value = 0.15 },
+						Angle = Input { Value = 0.0 },
+						Center = Input { Value = {0.5, 0.5} },
+						Solid = Input { Value = 0 },
+						BorderWidth = Input { Value = 0.01 },
+						SoftEdge = Input { Value = 0.001 }
+					}
+				},
+				-- Mask selector: uses Shape (0/1)
+				MaskSwitch = Switch {
+					Inputs = {
+						Switch = Input { Value = 0 },  -- 0=Rect, 1=Ellipse
+						Input1 = Input { SourceOp = "Rect", Source = "Mask" },
+						Input2 = Input { SourceOp = "Ell",  Source = "Mask" }
+					}
+				},
+				-- Stroke background (transparent, color comes from control; alpha controls stroke strength)
+				OutlineBG = Background {
+					Inputs = {
+						TopLeftColor = Input { Value = {1,1,0,1} }, -- default yellow
+						Alpha = Input { Value = 1.0 }
+					}
+				},
+				OutlineMerge = Merge {
+					Inputs = {
+						Background = Input { SourceOp = "MediaIn1",  Source = "Output" },
+						Foreground = Input { SourceOp = "OutlineBG", Source = "Output" },
+						Mask       = Input { SourceOp = "MaskSwitch", Source = "Output" }
+					}
+				},
+				-- Optional Fill
+				FillBG = Background {
+					Inputs = {
+						TopLeftColor = Input { Value = {1,1,0,1} },
+						Alpha = Input { Value = 0.25 }
+					}
+				},
+				FillMerge = Merge {
+					Inputs = {
+						Background = Input { SourceOp = "OutlineMerge", Source = "Output" },
+						Foreground = Input { SourceOp = "FillBG",       Source = "Output" },
+						Mask       = Input { -- same mask but 'Solid' behavior is emulated via Filter
+							SourceOp = "MaskSwitch", Source = "Output"
+						}
+					}
+				},
+				FillSwitch = Switch {
+					Inputs = {
+						Switch = Input { Value = 0 }, -- default off
+						Input1 = Input { SourceOp = "OutlineMerge", Source = "Output" },
+						Input2 = Input { SourceOp = "FillMerge",    Source = "Output" }
+					}
+				},
+				-- Simple shadow using a blurred mask under the stroke
+				ShadowBG = Background {
+					Inputs = {
+						TopLeftColor = Input { Value = {0,0,0,1} },
+						Alpha = Input { Value = 0.5 }
+					}
+				},
+				ShadowBlur = Blur {
+					Inputs = {
+						Input = Input { SourceOp = "ShadowBG", Source = "Output" },
+						BlurSize = Input { Value = 8.0 }
+					}
+				},
+				ShadowMerge = Merge {
+					Inputs = {
+						Background = Input { SourceOp = "FillSwitch", Source = "Output" },
+						Foreground = Input { SourceOp = "ShadowBlur", Source = "Output" },
+						Mask       = Input { SourceOp = "MaskSwitch",  Source = "Output" }
+					}
+				},
+				ShadowSwitch = Switch {
+					Inputs = {
+						Switch = Input { Value = 0 }, -- default off
+						Input1 = Input { SourceOp = "FillSwitch",  Source = "Output" },
+						Input2 = Input { SourceOp = "ShadowMerge", Source = "Output" }
+					}
+				},
+
+				MergeAll = Merge {
+					Inputs = {
+						Background = Input { SourceOp = "MediaIn1",    Source = "Output" },
+						Foreground = Input { SourceOp = "ShadowSwitch", Source = "Output" }
+					}
+				}
+			}
+		}
+	}
+}

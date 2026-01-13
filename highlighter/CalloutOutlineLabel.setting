@@ -1,0 +1,80 @@
+
+{
+	Tools = {
+		CalloutOutlineLabel = MacroOperator {
+			Inputs = {
+				Input = InstanceInput { SourceOp = "MediaIn1", Source = "Output", Name = "Video In" },
+
+				-- Outline basics (same as first macro)
+				Shape = InstanceInput { Name = "Shape", Default = 0, InputControl = "ComboControl", {"Rectangle","Ellipse"} },
+				Center = InstanceInput { SourceOp = "Rect", Source = "Center", Name = "Center" },
+				SizeX  = InstanceInput { SourceOp = "Rect", Source = "Width",  Name = "Width" },
+				SizeY  = InstanceInput { SourceOp = "Rect", Source = "Height", Name = "Height" },
+				Angle  = InstanceInput { SourceOp = "Rect", Source = "Angle",  Name = "Rotation" },
+				StrokeColor   = InstanceInput { SourceOp = "OutlineBG", Source = "TopLeftColor", Name = "Stroke Color" },
+				StrokeOpacity = InstanceInput { SourceOp = "OutlineBG", Source = "Alpha",        Name = "Stroke Opacity" },
+				StrokeWidth   = InstanceInput { SourceOp = "Rect",      Source = "BorderWidth",  Name = "Stroke Width" },
+				Feather       = InstanceInput { SourceOp = "Rect",      Source = "SoftEdge",     Name = "Feather" },
+
+				FillEnabled = InstanceInput { SourceOp = "FillSwitch", Source = "Switch", Name = "Enable Fill" },
+				FillColor   = InstanceInput { SourceOp = "FillBG",     Source = "TopLeftColor", Name = "Fill Color" },
+				FillOpacity = InstanceInput { SourceOp = "FillBG",     Source = "Alpha",        Name = "Fill Opacity" },
+
+				-- Label controls
+				LabelText   = InstanceInput { SourceOp = "Text", Source = "StyledText", Name = "Label Text" },
+				LabelPos    = InstanceInput { SourceOp = "Text", Source = "Center",     Name = "Label Position" },
+				LabelSize   = InstanceInput { SourceOp = "Text", Source = "Size",       Name = "Label Text Size" },
+				LabelColor  = InstanceInput { SourceOp = "Text", Source = "FontColor",  Name = "Label Text Color" },
+				BoxColor    = InstanceInput { SourceOp = "BoxBG", Source = "TopLeftColor", Name = "Box Color" },
+				BoxOpacity  = InstanceInput { SourceOp = "BoxBG", Source = "Alpha",        Name = "Box Opacity" },
+				BoxCorner   = InstanceInput { SourceOp = "BoxRect", Source = "CornerRadius", Name = "Box Corner Radius" },
+
+				-- Leader line
+				LeadStart   = InstanceInput { SourceOp = "LeadPoly", Source = "Point1", Name = "Leader Start" },
+				LeadEnd     = InstanceInput { SourceOp = "LeadPoly", Source = "Point2", Name = "Leader End" },
+				LeadWidth   = InstanceInput { SourceOp = "LeadPaint", Source = "BrushSize", Name = "Leader Width" },
+				LeadColor   = InstanceInput { SourceOp = "LeadBG",    Source = "TopLeftColor", Name = "Leader Color" },
+				LeadOpacity = InstanceInput { SourceOp = "LeadBG",    Source = "Alpha",        Name = "Leader Opacity" },
+
+				-- Fade
+				GlobalFade  = InstanceInput { SourceOp = "FinalMerge", Source = "Blend", Name = "Global Fade" },
+
+				OCGizmos    = InstanceInput { SourceOp = "Rect", Source = "ShowViewControls", Name = "Show On-Screen Controls" }
+			},
+			Outputs = { Output = Output { SourceOp = "FinalMerge", Source = "Output" } },
+
+			Children = {
+				MediaIn1 = MediaIn {},
+
+				-- Outline (same pattern as previous macro)
+				Rect = RectangleMask { Inputs = { Width = Input { Value = 0.25 }, Height = Input { Value = 0.15 }, Center = Input { Value = {0.5,0.5} }, Solid = Input { Value = 0 }, BorderWidth = Input { Value = 0.01 }, SoftEdge = Input { Value = 0.001 }, ShowViewControls = Input { Value = 1 } } },
+				Ell  = EllipseMask   { Inputs = { Width = Input { Value = 0.25 }, Height = Input { Value = 0.15 }, Center = Input { Value = {0.5,0.5} }, Solid = Input { Value = 0 }, BorderWidth = Input { Value = 0.01 }, SoftEdge = Input { Value = 0.001 } } },
+				MaskSwitch = Switch { Inputs = { Switch = Input { Value = 0 }, Input1 = Input { SourceOp = "Rect", Source = "Mask" }, Input2 = Input { SourceOp = "Ell", Source = "Mask" } } },
+
+				OutlineBG = Background { Inputs = { TopLeftColor = Input { Value = {1,1,0,1} }, Alpha = Input { Value = 1.0 } } },
+				OutlineMerge = Merge { Inputs = { Background = Input { SourceOp = "MediaIn1", Source = "Output" }, Foreground = Input { SourceOp = "OutlineBG", Source = "Output" }, Mask = Input { SourceOp = "MaskSwitch", Source = "Output" } } },
+
+				FillBG = Background { Inputs = { TopLeftColor = Input { Value = {1,1,0,1} }, Alpha = Input { Value = 0.25 } } },
+				FillMerge = Merge { Inputs = { Background = Input { SourceOp = "OutlineMerge", Source = "Output" }, Foreground = Input { SourceOp = "FillBG", Source = "Output" }, Mask = Input { SourceOp = "MaskSwitch", Source = "Output" } } },
+				FillSwitch = Switch { Inputs = { Switch = Input { Value = 0 }, Input1 = Input { SourceOp = "OutlineMerge", Source = "Output" }, Input2 = Input { SourceOp = "FillMerge", Source = "Output" } } },
+
+				-- Label box
+				BoxRect = RectangleMask { Inputs = { Width = Input { Value = 0.22 }, Height = Input { Value = 0.08 }, Center = Input { Value = {0.75,0.25} }, CornerRadius = Input { Value = 0.03 }, Solid = Input { Value = 1 }, SoftEdge = Input { Value = 0.002 } } },
+				BoxBG   = Background    { Inputs = { TopLeftColor = Input { Value = {0,0,0,1} }, Alpha = Input { Value = 0.6 } } },
+				BoxMerge= Merge         { Inputs = { Background = Input { SourceOp = "FillSwitch", Source = "Output" }, Foreground = Input { SourceOp = "BoxBG", Source = "Output" }, Mask = Input { SourceOp = "BoxRect", Source = "Output" } } },
+
+				-- Label text
+				Text = TextPlus { Inputs = { StyledText = Input { Value = "Highlight" }, Size = Input { Value = 0.07 }, Center = Input { Value = {0.75,0.25} }, Font = Input { Value = "Open Sans" }, FontColor = Input { Value = {1,1,1,1} } } },
+				TextMerge = Merge { Inputs = { Background = Input { SourceOp = "BoxMerge", Source = "Output" }, Foreground = Input { SourceOp = "Text", Source = "Output" } } },
+
+				-- Leader line (Paint over polyline)
+				LeadPoly = PolylineMask { Inputs = { Point1 = Input { Value = {0.74,0.27} }, Point2 = Input { Value = {0.58,0.45} }, Solid = Input { Value = 1 } } },
+				LeadBG = Background { Inputs = { TopLeftColor = Input { Value = {1,1,0,1} }, Alpha = Input { Value = 1.0 } } },
+				LeadPaint = Paint { Inputs = { Background = Input { SourceOp = "LeadBG", Source = "Output" }, ApplyModes = Input { Value = 0 }, BrushControls = Input { Value = 1 }, BrushSize = Input { Value = 4 } }, ViewInfo = { Pos = { 0, 0 } } },
+				LeadMerge = Merge { Inputs = { Background = Input { SourceOp = "TextMerge", Source = "Output" }, Foreground = Input { SourceOp = "LeadPaint", Source = "Output" }, Mask = Input { SourceOp = "LeadPoly", Source = "Output" } } },
+
+				FinalMerge = Merge { Inputs = { Background = Input { SourceOp = "MediaIn1", Source = "Output" }, Foreground = Input { SourceOp = "LeadMerge", Source = "Output" }, Blend = Input { Value = 1.0 } } }
+			}
+		}
+	}
+}
